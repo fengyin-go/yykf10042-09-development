@@ -38,11 +38,27 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  values: Record<string, string> = {},
+  requestId?: string,
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, values, request_id: requestId }),
   })
+  return await response.json()
+}
+
+/** 另一班从服务端确认该航标能否继续办理电源核查。 */
+export async function loadInstallationSummary(beacon: string): Promise<Record<string, unknown>> {
+  const response = await request(`/api/beacon/${encodeURIComponent(beacon)}/installation`)
+  if (!response.ok) throw new Error('装机依据读取失败')
+  return await response.json()
+}
+
+/** 应答丢失后按交接编号取回换装回执。 */
+export async function loadHandoverReceipt(handoverId: string): Promise<EntryRow> {
+  const response = await request(`/api/handover/${encodeURIComponent(handoverId)}`)
+  if (!response.ok) throw new Error('尚未查到该换装回执')
   return await response.json()
 }
 

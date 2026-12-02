@@ -1,4 +1,10 @@
-"""Durable module records; a write transaction holds its snapshot through validation."""
+"""Durable module records; a write transaction holds its snapshot through validation.
+
+One `edit()` call is one database transaction.  Every module read inside that
+block comes from the same snapshot, so a service can lock a beacon, validate a
+battery handover and write both the battery and power modules without another
+request slipping in between.  Nested `edit()` calls join the outer transaction.
+"""
 
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
@@ -32,16 +38,22 @@ class Store:
 
     @contextmanager
     def edit(self, module):
+        if self.active.get() is not None:
+            # A caller already opened the transaction; keep its snapshot.
+            yield
+            return
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            records = self.read_all(db)
+            token = self.active.set((db, records))
             try:
                 yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                for name, rows in records.items():
+                    db.execute(
+                        "INSERT INTO modules(name, records) VALUES(?,?) "
+                        "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                        (name, json.dumps(rows, ensure_ascii=False)),
+                    )
             finally:
                 self.active.reset(token)
 
@@ -52,14 +64,21 @@ class Store:
         ).fetchone()
         return json.loads(row[0]) if row else []
 
+    @staticmethod
+    def read_all(db):
+        return {
+            name: json.loads(encoded)
+            for name, encoded in db.execute("SELECT name, records FROM modules")
+        }
+
     def module_names(self):
         return sorted(SEED_ROWS)
 
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            _, records = active
+            return records.setdefault(module, [])
         with closing(self.connect()) as db:
             return self.read(db, module)
 

@@ -251,3 +251,76 @@ h2 {
     max-height: 90dvh;
   }
 }
+
+/* 装机依据面板：另一班从这里确认能否继续电源核查 */
+.install-panel {
+  margin: 0 0 18px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.install-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.install-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.install-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.install-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: #fafcf9;
+}
+.install-card.wide {
+  grid-column: 1 / -1;
+}
+.install-card h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.install-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0;
+}
+.install-card dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.install-card dd {
+  margin: 0;
+  font-size: 13px;
+  word-break: break-word;
+}
+.install-hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #175849;
+  font-weight: 600;
+}
+.receipt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.receipt-note {
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -22,6 +22,8 @@ from app.services.tower import TowerService
 from app.services.battery import BatteryService
 from app.services.panel import PanelService
 from app.services.commcheck import CommcheckService
+from app.services.installation import InstallationService
+from app.services.reading import ReadingService
 
 SERVICES: dict[str, BaseModuleService] = {
     "beacon": BeaconService(),
@@ -44,6 +46,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "battery": BatteryService(),
     "panel": PanelService(),
     "commcheck": CommcheckService(),
+    "installation": InstallationService(),
+    "reading": ReadingService(),
 }
 
 

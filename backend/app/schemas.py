@@ -19,6 +19,7 @@ class ActionResult(BaseModel):
     ok: bool
     message: str
     entry: dict[str, Any] | None = None
+    acceptance: dict[str, Any] | None = None
 
 
 class EntryPayload(BaseModel):
@@ -28,4 +29,7 @@ class EntryPayload(BaseModel):
 
 class ActionPayload(BaseModel):
     action: str
+    values: dict[str, Any] = Field(default_factory=dict)
+    # 客户端每次办理带同一个 request_id 重试时，服务端按幂等回放原受理结果。
+    request_id: str | None = None
     remark: str | None = None

@@ -15,6 +15,8 @@
       </div>
     </header>
 
+    <InstallationPanel v-if="meta.summary" :beacon="focusBeacon" />
+
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -47,7 +49,7 @@
       </thead>
       <tbody>
         <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
-          <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
+          <td v-for="column in meta.fields" :key="column">{{ display(row[column]) }}</td>
           <td>{{ row.status }}</td>
           <td class="row-actions">
             <button
@@ -56,7 +58,7 @@
               class="link"
               type="button"
               :data-testid="`action-${row.id}-${action}`"
-              @click="runAction(action, row)"
+              @click="beginAction(action, row)"
             >
               {{ action }}
             </button>
@@ -86,6 +88,16 @@
       </form>
     </div>
 
+    <ActionDialog
+      v-if="pendingAction"
+      :meta="meta"
+      :row="pendingAction.row"
+      :action="pendingAction.action"
+      :busy="acting"
+      @close="pendingAction = null"
+      @submit="submitAction"
+    />
+
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
@@ -104,6 +116,8 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
+import ActionDialog from '@/components/ActionDialog.vue'
+import InstallationPanel from '@/components/InstallationPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,6 +129,14 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const pendingAction = ref<{ action: string; row: EntryRow } | null>(null)
+const acting = ref(false)
+const focusBeacon = ref(
+  props.moduleKey === 'power' || props.moduleKey === 'installation' || props.moduleKey === 'reading'
+    ? 'B21'
+    : '',
+)
+
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -129,6 +151,12 @@ const statusSummary = computed(() =>
     count: rows.value.filter((row) => String(row.status) === status).length,
   })),
 )
+
+function display(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'boolean') return value ? '是' : '否'
+  return String(value)
+}
 
 function resetFilters() {
   filters.value = {}
@@ -165,14 +193,29 @@ async function submitCreate() {
   }
 }
 
-async function runAction(action: string, row: EntryRow) {
+function beginAction(action: string, row: EntryRow) {
+  if (row['航标编号']) focusBeacon.value = String(row['航标编号'])
+  pendingAction.value = { action, row }
+}
+
+async function submitAction(values: Record<string, string>) {
+  if (!pendingAction.value) return
+  acting.value = true
   errorMessage.value = ''
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const result = await applyAction(
+      meta.key,
+      Number(pendingAction.value.row.id),
+      pendingAction.value.action,
+      values,
+    )
     if (!result.ok) throw new Error(result.message)
+    pendingAction.value = null
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
+  } finally {
+    acting.value = false
   }
 }
 
@@ -185,6 +228,10 @@ async function reload() {
     if (current !== requestNumber) return
     rows.value = payload.items
     total.value = payload.total
+    if (!focusBeacon.value && payload.items.length) {
+      const beacon = payload.items[0]['航标编号']
+      if (beacon) focusBeacon.value = String(beacon)
+    }
   } catch (error) {
     if (current === requestNumber) errorMessage.value = error instanceof Error ? error.message : '业务列表读取失败'
   }

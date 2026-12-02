@@ -14,6 +14,19 @@ from app.services import service_for
 router = APIRouter(prefix="/api", tags=["业务资源"])
 
 
+def public(value: Any) -> Any:
+    """服务端内部字段不随接口返回。"""
+    if isinstance(value, dict):
+        return {
+            key: public(item)
+            for key, item in value.items()
+            if not str(key).startswith("_")
+        }
+    if isinstance(value, list):
+        return [public(item) for item in value]
+    return value
+
+
 def require_service(module: str):
     service = service_for(module)
     if service is None:
@@ -38,7 +51,7 @@ def list_entries(
     }
     items, total = service.list_entries(
         filters=filters, keyword=keyword, status=status, page=page, size=size)
-    return PageResult(items=items, total=total, page=page, size=size)
+    return PageResult(items=public(items), total=total, page=page, size=size)
 
 
 @router.get("/{module}/export")
@@ -60,7 +73,7 @@ def export_entries(
     output.write("\ufeff")
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(["id", *service.LIST_FIELDS, "status"])
-    for item in items:
+    for item in public(items):
         values = [item.get("id"), *(item.get(field, "") for field in service.LIST_FIELDS),
                   item.get("status", "")]
         writer.writerow([
@@ -79,7 +92,7 @@ def get_entry(module: str, entry_id: int) -> dict[str, Any]:
     entry = service.get_entry(entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail=f"{service.ENTITY} {entry_id} 不存在或已归档")
-    return entry
+    return public(entry)
 
 
 @router.post("/{module}", response_model=ActionResult)
@@ -88,11 +101,18 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
     entry, missing = service.create_entry(payload.values)
     if missing:
         return ActionResult(ok=False, message=f"缺少必填字段：{'、'.join(missing)}")
-    return ActionResult(ok=True, message=f"{service.ENTITY}已登记", entry=entry)
+    return ActionResult(ok=True, message=f"{service.ENTITY}已登记", entry=public(entry))
 
 
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
-    return ActionResult(ok=entry is not None, message=message, entry=entry)
+    entry, message = service.run_action(
+        entry_id, payload.action.strip(), payload.values)
+    acceptance = entry.get("受理") if entry is not None else None
+    return ActionResult(
+        ok=entry is not None,
+        message=message,
+        entry=public(entry) if entry is not None else None,
+        acceptance=public(acceptance) if isinstance(acceptance, dict) else None,
+    )

@@ -17,6 +17,9 @@ export type ModuleMeta = {
   statuses: string[]
   actions: string[]
   actionTargets: Record<string, string>
+  actionFields?: Record<string, string[]>
+  requiredFields?: string[]
+  summary?: boolean
   hold?: { action: string; source: string; match_field: string; source_status: string; message: string } | null
   metrics: string[]
 }
@@ -31,6 +34,8 @@ export type PageResult = {
 export type ActionResult = {
   ok: boolean
   message: string
+  entry?: EntryRow | null
+  acceptance?: Record<string, unknown> | null
 }
 
 export type OverviewResult = {
